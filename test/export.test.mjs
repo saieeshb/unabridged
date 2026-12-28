@@ -357,7 +357,7 @@ test('MCP server: initialize, list tools, call tools', async () => {
   const exited = new Promise((r) => child.on('exit', r));
   for (const m of msgs) child.stdin.write(JSON.stringify(m) + '\n');
   child.stdin.end(); // the server must still answer everything, then exit by itself
-  await Promise.race([exited, new Promise((r) => setTimeout(r, 15000))]);
+  await Promise.race([exited, new Promise((r) => setTimeout(r, 15000).unref())]);
   assert.equal(replies.get(1).result.serverInfo.name, 'unabridged');
   assert.deepEqual(replies.get(2).result.tools.map((t) => t.name), ['list_sessions', 'read_session', 'export_session']);
   assert.match(replies.get(3).result.content[0].text, new RegExp(SID));

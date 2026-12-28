@@ -90,12 +90,12 @@ Or install it the way each agent expects:
 | **Gemini CLI** | `gemini extensions install https://github.com/saieeshb/unabridged` |
 | **Qwen Code** | `qwen extensions install https://github.com/saieeshb/unabridged` |
 | **Claude desktop app** | Download [`unabridged.mcpb`](https://github.com/saieeshb/unabridged/releases/latest/download/unabridged.mcpb) and open it |
-| **Cursor** | [![Add to Cursor](https://img.shields.io/badge/Cursor-Add_unabridged-000000?style=flat-square&logo=cursor&logoColor=white)](https://cursor.com/install-mcp?name=unabridged&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImh0dHBzOi8vZ2l0aHViLmNvbS9zYWllZXNoYi91bmFicmlkZ2VkL2FyY2hpdmUvcmVmcy90YWdzL3YwLjIuMC50YXIuZ3oiLCJtY3AiXX0%3D) |
-| **VS Code (Copilot)** | [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_unabridged-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=unabridged&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22https%3A//github.com/saieeshb/unabridged/archive/refs/tags/v0.2.0.tar.gz%22%2C%22mcp%22%5D%7D) |
+| **Cursor** | [![Add to Cursor](https://img.shields.io/badge/Cursor-Add_unabridged-000000?style=flat-square&logo=cursor&logoColor=white)](https://cursor.com/install-mcp?name=unabridged&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImh0dHBzOi8vZ2l0aHViLmNvbS9zYWllZXNoYi91bmFicmlkZ2VkL2FyY2hpdmUvcmVmcy90YWdzL3YwLjIuMS50YXIuZ3oiLCJtY3AiXX0%3D) |
+| **VS Code (Copilot)** | [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_unabridged-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=unabridged&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22https%3A//github.com/saieeshb/unabridged/archive/refs/tags/v0.2.1.tar.gz%22%2C%22mcp%22%5D%7D) |
 | **Windsurf, Copilot CLI, Antigravity, OpenCode, Kiro, Factory Droid, Cline, …** | `unabridged setup` (see [below](#use-it-from-any-agent)) |
 | **Any agent with skills** | `npx skills add saieeshb/unabridged` (installs the export skill into ~70 agents) |
 | **Homebrew** | `brew tap saieeshb/tap && brew trust saieeshb/tap && brew install unabridged` |
-| **No install** | `npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.0.tar.gz --help` |
+| **No install** | `npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.1.tar.gz --help` |
 
 Everything needs [Node.js 18+](https://nodejs.org).
 
@@ -240,13 +240,13 @@ The connector has three tools: `list_sessions`, `read_session` (returns a transc
 Claude Code (without the plugin):
 
 ```bash
-claude mcp add unabridged -- npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.0.tar.gz mcp
+claude mcp add unabridged -- npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.1.tar.gz mcp
 ```
 
 Codex (without the plugin):
 
 ```bash
-codex mcp add unabridged -- npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.0.tar.gz mcp
+codex mcp add unabridged -- npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.1.tar.gz mcp
 ```
 
 Any client with an `mcpServers` config (Claude Desktop, Cursor, Windsurf, …):
@@ -256,7 +256,7 @@ Any client with an `mcpServers` config (Claude Desktop, Cursor, Windsurf, …):
   "mcpServers": {
     "unabridged": {
       "command": "npx",
-      "args": ["-y", "https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.0.tar.gz", "mcp"]
+      "args": ["-y", "https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.1.tar.gz", "mcp"]
     }
   }
 }

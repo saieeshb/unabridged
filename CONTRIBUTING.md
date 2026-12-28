@@ -31,6 +31,7 @@ The tests build a synthetic Claude Code config folder with one session that cove
 | Path | What it does |
 |---|---|
 | `lib/locate.mjs`, `lib/parse.mjs` | Claude Code: finds transcripts; reads the JSONL into the session model (merges message parts, attaches tool results, nests subagents) |
+| `lib/jsonl.mjs` | reads transcripts of any size line by line, plain or `.zst`, and just their first records for listings |
 | `lib/codex.mjs` | Codex: finds rollouts (including archived `.zst`), reads them into the same model, nests subagent threads |
 | `lib/sources.mjs` | one view over both agents: `--from`, `current` / `latest` / ids / titles across them |
 | `lib/setup.mjs`, `scripts/setup.mjs` | `unabridged setup`: per-agent config paths and writers |
@@ -39,7 +40,7 @@ The tests build a synthetic Claude Code config folder with one session that cove
 | `lib/redact.mjs` | `--redact` |
 | `lib/export.mjs` | writes the files; used by the CLI, the slash command and the MCP server |
 | `scripts/export-chat.mjs`, `bin/unabridged.mjs` | CLI |
-| `mcp/server.mjs` | MCP server (stdio JSON-RPC) |
+| `mcp/server.mjs`, `mcp/worker.mjs` | MCP server (stdio JSON-RPC); each tool call runs in a worker thread, so the server keeps answering and can cancel it |
 | `commands/`, `skills/`, `.claude-plugin/` | the Claude Code plugin |
 | `.codex-plugin/`, `.agents/plugins/` | the Codex plugin and marketplace |
 | `gemini-extension.json`, `qwen-extension.json`, `GEMINI.md` | Gemini CLI and Qwen Code extensions |
@@ -51,6 +52,7 @@ The tests build a synthetic Claude Code config folder with one session that cove
 - Keep it dependency-free and working on Node 18.
 - Exports must never send anything over the network, and the HTML must load nothing from outside the file.
 - Treat transcript content as untrusted: escape everything that goes into HTML, and don't read files the transcript merely names.
+- Transcripts can be several GB. Never load one whole, or gather its text in one buffer: read it with `forEachRecord`, or `headRecords` for a listing.
 - Neither agent documents its transcript format, and both change between releases. Prefer ignoring unknown records over failing on them, and add new shapes to the fixtures in `test/`.
 
 ## Releasing

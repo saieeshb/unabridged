@@ -106,7 +106,7 @@ function openFile(p) {
   }
 }
 
-function main() {
+async function main() {
   let o;
   try {
     o = parseArgs(process.argv.slice(2));
@@ -134,7 +134,7 @@ function main() {
   }
 
   try {
-    const r = exportSession({ ...o, cwd: process.cwd() });
+    const r = await exportSession({ ...o, cwd: process.cwd() });
     if (o.json) console.log(JSON.stringify({ ...r, stats: { ...r.stats, tools: undefined } }, null, 2));
     else console.log(describeResult(r));
     if (o.open) {
@@ -147,4 +147,4 @@ function main() {
   }
 }
 
-main();
+await main();

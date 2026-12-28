@@ -159,7 +159,7 @@ test('MCP server: a Codex client sees Codex sessions', async () => {
   ])
     child.stdin.write(JSON.stringify(m) + '\n');
   child.stdin.end();
-  await Promise.race([exited, new Promise((r) => setTimeout(r, 15000))]);
+  await Promise.race([exited, new Promise((r) => setTimeout(r, 15000).unref())]);
   assert.match(replies.get(2).result.content[0].text, /Codex — Codex fixture thread/);
   assert.match(replies.get(3).result.content[0].text, /Added README\.md with setup steps\./);
 });

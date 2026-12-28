@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Unit and end-to-end tests
-        run: node --test test/export.test.mjs test/codex.test.mjs test/setup.test.mjs
+        run: node --test test/export.test.mjs test/codex.test.mjs test/setup.test.mjs test/large.test.mjs
       - name: CLI entry point
         run: |
           node bin/unabridged.mjs --version

@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "unabridged",
   "display_name": "Unabridged",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "List, read and export your Claude Code and Codex sessions: just the conversation, or everything.",
   "long_description": "Reads the Claude Code (~/.claude/projects) and Codex (~/.codex/sessions) transcripts stored on this computer and exports any session as Markdown, a self-contained searchable HTML page, or JSON. By default you get just the conversation; ask for everything to include thinking, every tool call with its input and output, file diffs, subagent threads, injected context and token usage. Optional redaction masks keys, tokens, passwords, emails and your home folder. Nothing leaves your computer.",
   "author": {

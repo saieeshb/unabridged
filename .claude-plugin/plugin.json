@@ -1,6 +1,6 @@
 {
   "name": "unabridged",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Export Claude Code (and Codex) chats unabridged: just the conversation by default, or every tool call, file read, diff and subagent with --full. Markdown, HTML or JSON. Adds /export-chat, a skill, and an MCP connector.",
   "author": {
     "name": "Saieesh Bairam",

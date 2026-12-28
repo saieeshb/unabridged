@@ -14,7 +14,7 @@ Use the first of these that works:
 
 1. `unabridged` if it is on PATH.
 2. `node "<plugin root>/bin/unabridged.mjs"`, where `<plugin root>` is two folders above this SKILL.md (when this skill came with the unabridged plugin).
-3. `npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.0.tar.gz` (needs Node 18+ and a network connection the first time).
+3. `npx -y https://github.com/saieeshb/unabridged/archive/refs/tags/v0.2.1.tar.gz` (needs Node 18+ and a network connection the first time).
 <!-- /unabridged:run -->
 
 Below, `unabridged` stands for whichever command worked.

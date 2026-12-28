@@ -1,6 +1,6 @@
 {
   "name": "unabridged",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Export AI coding agent chats (Claude Code, Codex) unabridged: Markdown, HTML or JSON, from the plain conversation to every tool call. CLI, MCP server and agent plugins.",
   "type": "module",
   "license": "MIT",
@@ -13,7 +13,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/export.test.mjs test/codex.test.mjs test/setup.test.mjs",
+    "test": "node --test test/export.test.mjs test/codex.test.mjs test/setup.test.mjs test/large.test.mjs",
     "build:mcpb": "node scripts/build-mcpb.mjs",
     "validate": "claude plugin validate ."
   },

@@ -2,19 +2,12 @@
 // unabridged MCP server (stdio, newline-delimited JSON-RPC, no dependencies).
 // Tools: list_sessions, read_session, export_session — over Claude Code and Codex sessions.
 
-import os from 'node:os';
-import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { exportSession, describeResult } from '../lib/export.mjs';
-import { listAll, resolveAny, loadAny, normalizeFrom, HARNESS } from '../lib/sources.mjs';
-import { findProjectDir } from '../lib/locate.mjs';
-import { renderMarkdown } from '../lib/render-markdown.mjs';
-import { redactDeep } from '../lib/redact.mjs';
-import { VERSION, fmtTime, fmtBytes, truncate } from '../lib/util.mjs';
+import { Worker } from 'node:worker_threads';
+import { VERSION } from '../lib/util.mjs';
 
 const SUPPORTED = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const SESSION_PROP = {
   type: 'string',
@@ -100,94 +93,89 @@ const TOOLS = [
   },
 ];
 
-// ── session context ───────────────────────────────────────────────────
+// ── tool calls ────────────────────────────────────────────────────────
+//
+// Each call runs in a worker thread (worker.mjs): reading a big transcript is long,
+// CPU-bound work, and here it would keep us from answering anything else, a cancellation
+// included. Stopping a call means terminating its worker.
+
+const MAX_WORKERS = 4;
+const workers = []; // { thread, job }; last is the one that read a session most recently
+const queue = [];
+const calls = new Map(); // request id → { id, message, slot }
 
 let clientName = '';
 let clientCanListRoots = false;
 let roots = [];
-let readCache = null; // the last rendered transcript, so paging doesn't re-render
-
-/** The agent we were started by, from the client's name (env vars cover the CLI case). */
-function clientHarness() {
-  if (/codex/i.test(clientName)) return 'codex';
-  if (/claude/i.test(clientName)) return 'claude';
-  return null;
-}
-
-function sourceFor(a) {
-  const f = normalizeFrom(a.source ?? 'auto');
-  if (f !== 'auto') return f;
-  return clientHarness() ?? (process.env.CODEX_THREAD_ID ? 'codex' : process.env.CLAUDE_CODE_SESSION_ID ? 'claude' : 'all');
-}
-
-/**
- * The user's project: the tool argument, the client's first root, or our cwd.
- * null when unknown — e.g. a Codex plugin starts us inside our own install folder.
- */
-function projectCwd(a) {
-  if (a.project_path) return path.resolve(a.project_path);
-  if (roots.length) return roots[0];
-  const cwd = process.cwd();
-  if (cwd === PACKAGE_ROOT || cwd.startsWith(PACKAGE_ROOT + path.sep)) return null;
-  return cwd;
-}
 
 const text = (t, isError = false) => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
 
-function callTool(name, a = {}) {
-  const cwd = projectCwd(a);
-  const from = sourceFor(a);
-  switch (name) {
-    case 'list_sessions': {
-      const outsideProject = !cwd || (!a.project_path && !roots.length && from === 'claude' && !findProjectDir(cwd));
-      const all = !!a.all_projects || outsideProject;
-      const rows = listAll({ cwd, all, limit: a.limit ?? 20, query: a.search, from });
-      if (!rows.length) return text(all ? 'No sessions found on this computer.' : `No sessions for ${cwd}. Try all_projects: true.`);
-      const here = new Set([process.env.CLAUDE_CODE_SESSION_ID, process.env.CODEX_THREAD_ID].filter(Boolean));
-      const lines = rows.map(
-        (r) =>
-          `- ${r.id}${here.has(r.id) ? ' (this session)' : ''} — ${HARNESS[r.source === 'codex' ? 'codex' : 'claude'].product} — ${truncate(r.title ?? '(untitled)', 80)} · ${fmtTime(r.modified ?? new Date(r.mtimeMs).toISOString())} · ${fmtBytes(r.size)}${r.cwd ? ` · ${r.cwd}` : ''}`,
-      );
-      return text(`${rows.length} session${rows.length === 1 ? '' : 's'}, newest first:\n${lines.join('\n')}`);
-    }
-    case 'read_session': {
-      const info = resolveAny(a.session, { cwd, from });
-      const opts = { detail: a.detail ?? 'conversation', thinking: a.thinking, maxOutput: a.max_output ?? 4000, redact: !!a.redact };
-      const key = JSON.stringify([info.file, info.size, info.mtimeMs, opts]);
-      if (readCache?.key !== key) {
-        let model = loadAny(info, { subagents: true });
-        if (opts.redact) model = redactDeep(model);
-        readCache = { key, md: renderMarkdown(model, { ...opts, assets: null }) };
-      }
-      const md = readCache.md;
-      const offset = Math.max(0, a.offset ?? 0);
-      const max = a.max_chars ?? 60000;
-      const page = md.slice(offset, offset + max);
-      const end = offset + page.length;
-      const footer = end < md.length ? `\n\n[unabridged: characters ${offset}–${end} of ${md.length}. Call read_session again with offset=${end} for more.]` : `\n\n[unabridged: end of transcript, ${md.length} characters.]`;
-      return text(page + footer);
-    }
-    case 'export_session': {
-      const r = exportSession({
-        session: a.session,
-        from,
-        cwd: cwd ?? os.homedir(),
-        sessionCwd: cwd,
-        formats: a.formats,
-        detail: a.detail ?? 'conversation',
-        thinking: a.thinking,
-        outDir: a.output_dir,
-        redact: !!a.redact,
-        subagents: a.include_subagents !== false,
-        images: a.include_images !== false,
-        maxOutput: a.max_output ?? 0,
-        raw: !!a.raw,
-      });
-      return text(describeResult(r));
-    }
-    default:
-      throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32602 });
+function callTool(id, name, args) {
+  if (!TOOLS.some((t) => t.name === name)) return fail(id, -32602, `Unknown tool: ${name}`);
+  const job = { id, message: { name, args, clientName, roots }, slot: null };
+  calls.set(id, job);
+  queue.push(job);
+  startQueued();
+}
+
+function startQueued() {
+  while (queue.length) {
+    // Prefer the last one: it still holds the transcript being paged through.
+    const slot = workers.filter((w) => !w.job).pop() ?? (workers.length < MAX_WORKERS ? addWorker() : null);
+    if (!slot) return;
+    const job = queue.shift();
+    slot.job = job;
+    job.slot = slot;
+    slot.thread.ref();
+    slot.thread.postMessage(job.message);
   }
+}
+
+function addWorker() {
+  const slot = { thread: new Worker(new URL('./worker.mjs', import.meta.url)), job: null };
+  slot.thread.on('message', (result) => {
+    if (slot.job?.message.name === 'read_session') workers.push(workers.splice(workers.indexOf(slot), 1)[0]);
+    finish(slot, result);
+    slot.thread.unref(); // an idle worker must not keep the server alive
+    // One idle worker is enough; more would only hold memory.
+    for (const w of workers.filter((x) => !x.job).slice(0, -1)) removeWorker(w);
+    startQueued();
+  });
+  const died = (why) => {
+    if (!workers.includes(slot)) return;
+    removeWorker(slot);
+    finish(slot, text(`Error: ${why}`, true));
+    startQueued();
+  };
+  slot.thread.on('error', (e) => died(e.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'this session is too large to return at this detail level. Try detail "conversation".' : e.message));
+  slot.thread.on('exit', () => died('the call stopped unexpectedly.'));
+  workers.unshift(slot);
+  return slot;
+}
+
+function removeWorker(slot) {
+  workers.splice(workers.indexOf(slot), 1);
+  slot.thread.terminate();
+}
+
+function finish(slot, result) {
+  const { job } = slot;
+  slot.job = null;
+  if (!job) return;
+  calls.delete(job.id);
+  reply(job.id, result);
+}
+
+/** The client gave up on a call: stop the work. A cancelled request gets no response. */
+function cancel(id) {
+  const job = calls.get(id);
+  if (!job) return;
+  calls.delete(id);
+  if (job.slot) {
+    job.slot.job = null; // a result already on its way must not be sent
+    removeWorker(job.slot);
+  } else queue.splice(queue.indexOf(job), 1);
+  startQueued();
 }
 
 // ── JSON-RPC over stdio ───────────────────────────────────────────────
@@ -222,6 +210,7 @@ function handle(msg) {
   if (!method) return onResponse(msg); // a response to something we asked
   if (id === undefined || id === null) {
     if (method === 'notifications/initialized' || method === 'notifications/roots/list_changed') askForRoots();
+    if (method === 'notifications/cancelled') cancel(params?.requestId);
     return;
   }
   try {
@@ -243,12 +232,7 @@ function handle(msg) {
       case 'tools/list':
         return reply(id, { tools: TOOLS });
       case 'tools/call':
-        try {
-          return reply(id, callTool(params?.name, params?.arguments ?? {}));
-        } catch (e) {
-          if (e.code === -32602) return fail(id, -32602, e.message);
-          return reply(id, text(`Error: ${e.message}`, true));
-        }
+        return callTool(id, params?.name, params?.arguments ?? {});
       case 'resources/list':
         return reply(id, { resources: [] });
       case 'resources/templates/list':
@@ -274,4 +258,4 @@ rl.on('line', (line) => {
   }
   handle(msg);
 });
-// When stdin closes the event loop empties and the process exits after stdout drains.
+// When stdin closes, calls still running are answered; then the event loop empties and the process exits.

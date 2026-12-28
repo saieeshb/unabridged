@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 (2026-12-28)
+
+- **Fixed: the MCP server hung forever, using a full CPU core,** when any archived Codex session (`.jsonl.zst`) unpacked to more than 2 GB. Listing Codex sessions, or opening any session by its id, was enough to trigger it; the CLI hung the same way.
+- Listing reads only the start of each Codex archive, and only the sessions it shows, so it takes well under a second instead of unpacking every archive.
+- Sessions are read line by line, so the file is never held in memory whole, and archives over 2 GB can be read and exported.
+- The MCP server runs each call in the background: it keeps answering other calls during a long one, and cancelling a call stops it.
+- A damaged Codex archive no longer stops every other session from being listed.
+- A running MCP server now notices Codex sessions started after it did.
+
 ## 0.2.0 (2026-11-05)
 
 **cc-exporter is now unabridged**, because it no longer exports only Claude Code. GitHub redirects the old repository, and `cc-exporter` still works as a command.
